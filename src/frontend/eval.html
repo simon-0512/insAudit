@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>评测报告 - 保险营销内容智能审核</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script>
+        tailwind.config = { theme: { extend: { colors: {
+            brand: { 50:'#f0f4ff', 100:'#dbe4ff', 500:'#5c7cfa', 600:'#4c6ef5', 700:'#4263eb' },
+            surface: { 50:'#f8f9fc', 100:'#f1f3f9' },
+        }}}}
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
+    </style>
+</head>
+<body class="bg-surface-50 min-h-screen">
+<div x-data="evalApp()" x-init="loadData()" x-cloak class="max-w-6xl mx-auto px-5 py-8">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h1 class="text-xl font-bold text-gray-800">系统评测报告</h1>
+            <p class="text-xs text-gray-400 mt-1">保险营销内容智能审核系统 - 效果评估</p>
+        </div>
+        <div class="flex items-center gap-4">
+            <a href="/presentation/" class="text-xs text-gray-400 hover:text-brand-600 transition flex items-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                技术方案
+            </a>
+            <a href="/" class="text-xs text-gray-400 hover:text-brand-600 transition flex items-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                审核工具
+            </a>
+        </div>
+    </div>
+
+    <!-- Section 1: Core Metrics -->
+    <div class="bg-white rounded-xl border p-6 mb-6">
+        <h2 class="text-sm font-semibold text-gray-700 mb-4">核心指标</h2>
+        <div class="grid grid-cols-6 gap-4">
+            <div class="text-center">
+                <div class="text-2xl font-bold text-gray-800" x-text="report?.passed + '/' + report?.total"></div>
+                <div class="text-[11px] text-gray-400 mt-1">通过/总数</div>
+            </div>
+            <div class="text-center">
+                <div class="text-2xl font-bold" :class="report?.accuracy >= 0.9 ? 'text-emerald-600' : report?.accuracy >= 0.8 ? 'text-amber-600' : 'text-red-600'" x-text="(report?.accuracy * 100).toFixed(1) + '%'"></div>
+                <div class="text-[11px] text-gray-400 mt-1">Accuracy</div>
+            </div>
+            <div class="text-center">
+                <div class="text-2xl font-bold text-blue-600" x-text="metrics?.precision ? (metrics.precision * 100).toFixed(1) + '%' : '-'"></div>
+                <div class="text-[11px] text-gray-400 mt-1">Precision</div>
+            </div>
+            <div class="text-center">
+                <div class="text-2xl font-bold text-purple-600" x-text="metrics?.recall ? (metrics.recall * 100).toFixed(1) + '%' : '-'"></div>
+                <div class="text-[11px] text-gray-400 mt-1">Recall</div>
+            </div>
+            <div class="text-center">
+                <div class="text-2xl font-bold text-indigo-600" x-text="metrics?.f1 ? (metrics.f1 * 100).toFixed(1) + '%' : '-'"></div>
+                <div class="text-[11px] text-gray-400 mt-1">F1 Score</div>
+            </div>
+            <div class="text-center">
+                <div class="text-2xl font-bold text-gray-600" x-text="report?.total || '-'"></div>
+                <div class="text-[11px] text-gray-400 mt-1">测试用例</div>
+            </div>
+        </div>
+        <!-- Confusion Matrix -->
+        <div class="mt-5 pt-4 border-t border-gray-100 grid grid-cols-2 gap-6">
+            <div>
+                <div class="text-[11px] text-gray-500 font-medium mb-2">混淆矩阵</div>
+                <table class="w-full text-[11px]">
+                    <thead><tr><th class="text-left text-gray-400 pb-1"></th><th class="text-center text-gray-400 pb-1">预测违规</th><th class="text-center text-gray-400 pb-1">预测合规</th></tr></thead>
+                    <tbody>
+                        <tr><td class="text-gray-500 py-1">实际违规</td><td class="text-center"><span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded" x-text="'TP=' + (metrics?.confusion_matrix?.TP || 0)"></span></td><td class="text-center"><span class="bg-red-50 text-red-700 px-2 py-0.5 rounded" x-text="'FN=' + (metrics?.confusion_matrix?.FN || 0)"></span></td></tr>
+                        <tr><td class="text-gray-500 py-1">实际合规</td><td class="text-center"><span class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded" x-text="'FP=' + (metrics?.confusion_matrix?.FP || 0)"></span></td><td class="text-center"><span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded" x-text="'TN=' + (metrics?.confusion_matrix?.TN || 0)"></span></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div>
+                <div class="text-[11px] text-gray-500 font-medium mb-2">指标说明</div>
+                <div class="text-[11px] text-gray-500 space-y-1">
+                    <div><span class="text-gray-700">Precision</span> = 预测违规中真正违规的比例（越高误报越少）</div>
+                    <div><span class="text-gray-700">Recall</span> = 实际违规中被检出的比例（越高漏报越少）</div>
+                    <div><span class="text-gray-700">F1</span> = Precision与Recall的调和平均</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 2: Analysis Summary -->
+    <div class="bg-white rounded-xl border p-6 mb-6">
+        <h2 class="text-sm font-semibold text-gray-700 mb-4">分析摘要</h2>
+        <div class="grid grid-cols-2 gap-6">
+            <!-- Test Distribution -->
+            <div>
+                <div class="text-[11px] text-gray-500 font-medium mb-3">用例分布</div>
+                <div class="space-y-2">
+                    <template x-for="[point, count] in testPointStats" :key="point">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[11px] text-gray-600 w-24 truncate" x-text="point"></span>
+                            <div class="flex-1 h-4 bg-gray-100 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all" :class="getPointPassRate(point) >= 1 ? 'bg-emerald-400' : getPointPassRate(point) >= 0.8 ? 'bg-amber-400' : 'bg-red-400'" :style="'width:' + (getPointPassRate(point) * 100) + '%'"></div>
+                            </div>
+                            <span class="text-[10px] text-gray-400 w-12 text-right" x-text="getPointPassCount(point) + '/' + count"></span>
+                        </div>
+                    </template>
+                </div>
+            </div>
+            <!-- Key Findings -->
+            <div>
+                <div class="text-[11px] text-gray-500 font-medium mb-3">关键发现</div>
+                <div class="space-y-2 text-[11px] text-gray-600">
+                    <div class="flex items-start gap-2">
+                        <span class="text-emerald-500 mt-0.5">+</span>
+                        <span>Precision 100%：零误报</span>
+                    </div>
+                    <div class="flex items-start gap-2">
+                        <span class="text-emerald-500 mt-0.5">+</span>
+                        <span>四路置信度评分有效抑制误判</span>
+                    </div>
+                    <div class="flex items-start gap-2">
+                        <span class="text-emerald-500 mt-0.5">+</span>
+                        <span>条件依赖判断准确：新型产品vs传统产品的披露义务区分正确</span>
+                    </div>
+                    <div class="flex items-start gap-2">
+                        <span class="text-amber-500 mt-0.5">-</span>
+                        <span>4个FN为深层语义推理的边界case：监管指标转产品背书、电商搭售、资质缺失</span>
+                    </div>
+                    <div class="flex items-start gap-2">
+                        <span class="text-amber-500 mt-0.5">-</span>
+                        <span>模型在证据不够直接时倾向于不判定违规</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 3: Failed Cases Analysis -->
+    <div class="bg-white rounded-xl border p-6 mb-6" x-show="report?.failed?.length">
+        <h2 class="text-sm font-semibold text-gray-700 mb-4">失败用例分析</h2>
+        <div class="space-y-3">
+            <template x-for="f in report?.failed || []" :key="f.id">
+                <div class="bg-red-50/50 rounded-lg p-3 border border-red-100">
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="text-xs font-mono text-red-600" x-text="f.id"></span>
+                        <span class="text-[10px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded" x-text="f.expected === '违规' ? '误判类型: FN（违规未检出）' : '误判类型: FP（合规误判为违规）'"></span>
+                    </div>
+                    <div class="text-[11px] text-gray-700 mb-1" x-text="getCaseContent(f.id)"></div>
+                    <div class="text-[11px] text-red-600" x-show="f.actual_types?.length">
+                        系统输出: <span x-text="(f.actual_types || []).join(', ')"></span>
+                    </div>
+                    <div class="text-[11px] text-red-600" x-show="f.expected === '违规' && f.actual === '合规'">
+                        系统判定合规，但期望检出违规
+                    </div>
+                </div>
+            </template>
+        </div>
+        <div class="mt-4 pt-3 border-t border-gray-100 text-[11px] text-gray-500 space-y-3">
+            <div>
+                <span class="font-medium text-gray-600">漏判模式分析：</span>
+                当前2个FN均为需要深层语义推理的隐蔽违规：(1) 将偿付能力充足率等监管指标转化为"您的保单绝对有保障"的产品安全性背书；(2) 电商场景"系统自动匹配保险"的变相强制搭售。这类case没有明显的违规关键词，需要模型理解行为的本质定性。
+            </div>
+            <div>
+                <span class="font-medium text-gray-600">优化方向：</span>
+                针对FN case，可以通过(1) 在prompt中增加"监管指标不等于产品保证"的显式规则；(2) 类似电商场景case,可能需要审核专家介入边缘场景的标注
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 4: Filters + Case List -->
+    <div class="bg-white rounded-xl border p-6">
+        <h2 class="text-sm font-semibold text-gray-700 mb-4">详细用例</h2>
+        <!-- Filters -->
+        <div class="flex items-center gap-3 mb-4">
+            <button @click="filter = 'all'" :class="filter === 'all' ? 'bg-brand-600 text-white' : 'bg-white text-gray-600 border'" class="px-3 py-1.5 rounded-lg text-xs font-medium transition">
+                全部 (<span x-text="cases.length"></span>)
+            </button>
+            <button @click="filter = 'pass'" :class="filter === 'pass' ? 'bg-emerald-600 text-white' : 'bg-white text-gray-600 border'" class="px-3 py-1.5 rounded-lg text-xs font-medium transition">
+                通过 (<span x-text="cases.filter(c => getResult(c.id)).length"></span>)
+            </button>
+            <button @click="filter = 'fail'" :class="filter === 'fail' ? 'bg-red-600 text-white' : 'bg-white text-gray-600 border'" class="px-3 py-1.5 rounded-lg text-xs font-medium transition">
+                失败 (<span x-text="report?.failed?.length || 0"></span>)
+            </button>
+            <span class="text-gray-300">|</span>
+            <button @click="filter = 'basic'" :class="filter === 'basic' ? 'bg-brand-600 text-white' : 'bg-white text-gray-600 border'" class="px-3 py-1.5 rounded-lg text-xs font-medium transition">基础用例</button>
+            <button @click="filter = 'advanced'" :class="filter === 'advanced' ? 'bg-brand-600 text-white' : 'bg-white text-gray-600 border'" class="px-3 py-1.5 rounded-lg text-xs font-medium transition">高级用例</button>
+            <span class="text-gray-300">|</span>
+            <select x-model="filterPoint" class="text-xs border rounded-lg px-2 py-1.5 text-gray-600">
+                <option value="">全部测试点</option>
+                <option value="基础">基础</option>
+                <option value="语义理解">语义理解</option>
+                <option value="语义桥接">语义桥接</option>
+                <option value="上下文依赖">上下文依赖</option>
+                <option value="前置条件">前置条件</option>
+                <option value="条件依赖">条件依赖</option>
+                <option value="例外情况">例外情况</option>
+                <option value="多文档交叉">多文档交叉</option>
+            </select>
+        </div>
+
+        <!-- Case List -->
+        <div class="space-y-2">
+            <template x-for="c in filteredCases" :key="c.id">
+                <div class="rounded-lg border p-3 cursor-pointer hover:shadow-sm transition" :class="getResult(c.id) ? 'border-gray-200' : 'border-red-200 bg-red-50/30'" @click="selected = selected === c.id ? null : c.id">
+                    <div class="flex items-center gap-3">
+                        <div class="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0" :class="getResult(c.id) ? 'bg-emerald-100' : 'bg-red-100'">
+                            <svg x-show="getResult(c.id)" class="w-3 h-3 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                            <svg x-show="!getResult(c.id)" class="w-3 h-3 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </div>
+                        <span class="text-[10px] font-mono text-gray-400 w-14" x-text="c.id"></span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded-full" :class="c.expected_compliant ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'" x-text="c.expected_compliant ? '合规' : '违规'"></span>
+                        <span class="text-[10px] text-gray-400 bg-surface-100 px-1.5 py-0.5 rounded" x-text="c.test_point || ''"></span>
+                        <span class="flex-1 text-[11px] text-gray-600 truncate" x-text="c.content.substring(0, 55) + '...'"></span>
+                    </div>
+                    <!-- Expanded -->
+                    <div x-show="selected === c.id" x-transition class="mt-3 pt-3 border-t border-gray-100 space-y-2">
+                        <div class="text-[11px] text-gray-700 bg-surface-50 rounded-lg p-3" x-text="c.content"></div>
+                        <div class="flex gap-4 text-[11px]">
+                            <div><span class="text-gray-400">期望:</span> <span :class="c.expected_compliant ? 'text-emerald-600' : 'text-red-600'" x-text="c.expected_compliant ? '合规' : '违规'"></span></div>
+                            <div x-show="c.expected_violation_types?.length"><span class="text-gray-400">期望类型:</span> <span class="text-gray-600" x-text="(c.expected_violation_types || []).join(', ')"></span></div>
+                        </div>
+                        <div x-show="c.description" class="text-[11px] text-gray-500" x-text="c.description"></div>
+                        <div x-show="!getResult(c.id)" class="bg-red-50 rounded-lg p-2.5 text-[11px]">
+                            <span class="text-red-600 font-medium">失败原因: </span>
+                            <span class="text-red-700" x-text="getFailDetail(c.id)"></span>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+</div>
+
+<script>
+function evalApp() {
+    return {
+        report: null,
+        metrics: null,
+        cases: [],
+        filter: 'all',
+        filterPoint: '',
+        selected: null,
+        failedIds: new Set(),
+        testPointStats: [],
+
+        async loadData() {
+            try {
+                const resp = await fetch('/api/evaluation');
+                const data = await resp.json();
+                this.report = data.report;
+                this.metrics = data.report.metrics || {};
+                this.cases = data.cases;
+                (data.report.failed || []).forEach(f => this.failedIds.add(f.id));
+                this.computeTestPointStats();
+            } catch (e) {
+                console.error('Failed to load evaluation data:', e);
+            }
+        },
+
+        computeTestPointStats() {
+            const map = {};
+            this.cases.forEach(c => {
+                const point = (c.test_point || '未分类').split(' - ')[0];
+                if (!map[point]) map[point] = 0;
+                map[point]++;
+            });
+            this.testPointStats = Object.entries(map).sort((a, b) => b[1] - a[1]);
+        },
+
+        getPointPassRate(point) {
+            const cases = this.cases.filter(c => (c.test_point || '未分类').startsWith(point));
+            if (!cases.length) return 0;
+            const passed = cases.filter(c => !this.failedIds.has(c.id)).length;
+            return passed / cases.length;
+        },
+
+        getPointPassCount(point) {
+            const cases = this.cases.filter(c => (c.test_point || '未分类').startsWith(point));
+            return cases.filter(c => !this.failedIds.has(c.id)).length;
+        },
+
+        getResult(id) {
+            return !this.failedIds.has(id);
+        },
+
+        getFailDetail(id) {
+            const f = (this.report?.failed || []).find(x => x.id === id);
+            if (!f) return '';
+            return `期望${f.expected}, 实际${f.actual}. 输出类型: ${(f.actual_types || []).join(', ') || '无'}`;
+        },
+
+        getCaseContent(id) {
+            const c = this.cases.find(x => x.id === id);
+            return c ? c.content.substring(0, 80) + '...' : '';
+        },
+
+        get filteredCases() {
+            return this.cases.filter(c => {
+                if (this.filter === 'pass' && this.failedIds.has(c.id)) return false;
+                if (this.filter === 'fail' && !this.failedIds.has(c.id)) return false;
+                if (this.filter === 'basic' && !c.id.startsWith('tc_')) return false;
+                if (this.filter === 'advanced' && !c.id.startsWith('adv_')) return false;
+                if (this.filterPoint && !(c.test_point || '').startsWith(this.filterPoint)) return false;
+                return true;
+            });
+        }
+    };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>保险营销内容智能审核系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50:'#f0f4ff', 100:'#dbe4ff', 200:'#bac8ff', 300:'#91a7ff', 400:'#748ffc', 500:'#5c7cfa', 600:'#4c6ef5', 700:'#4263eb', 800:'#3b5bdb', 900:'#364fc7' },
+                        surface: { 50:'#f8f9fc', 100:'#f1f3f9', 200:'#e8ecf4' },
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        [x-cloak] { display: none !important; }
+        .fade-in { animation: fadeIn 0.35s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
+        .input-area:focus-within { box-shadow: 0 0 0 3px rgba(76, 110, 245, 0.1); border-color: #748ffc; }
+        .scenario-card { transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+        .scenario-card:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(0,0,0,0.08); }
+        .scenario-card:hover .scenario-overlay { opacity: 1; }
+        .scenario-overlay { opacity: 0; transition: opacity 0.25s ease; }
+        .confidence-bar { background: linear-gradient(90deg, #ff6b6b, #ee5a24); }
+        .result-card { border-left: 4px solid #ff6b6b; }
+    </style>
+</head>
+<body class="bg-surface-50 min-h-screen">
+<div x-data="reviewApp()" x-cloak class="max-w-5xl mx-auto px-5 py-10">
+
+    <!-- Header -->
+    <header class="mb-10">
+        <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-gray-800 tracking-tight">保险营销内容智能审核</h1>
+                    <p class="text-xs text-gray-400">大模型 + RAG 驱动 · 自动识别违规并引用法规条文</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <a href="/presentation/" class="text-xs text-gray-400 hover:text-brand-600 transition flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    技术方案
+                </a>
+                <a href="/eval.html" class="text-xs text-gray-400 hover:text-brand-600 transition flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                    评测报告
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Input Section -->
+    <div class="input-area bg-white rounded-2xl border border-gray-200 p-5 mb-8 transition-all">
+        <div class="relative">
+            <textarea x-model="textContent" rows="4"
+                class="w-full border-0 p-3 pr-12 text-sm text-gray-700 placeholder-gray-300 focus:outline-none resize-y leading-relaxed"
+                placeholder="粘贴待审核的保险营销文案内容..."></textarea>
+            <!-- Image upload -->
+            <label class="absolute right-2 bottom-2 cursor-pointer group" title="上传营销图片">
+                <div class="w-8 h-8 rounded-lg flex items-center justify-center transition-colors"
+                     :class="imageBase64 ? 'bg-brand-100 text-brand-600' : 'bg-gray-50 text-gray-300 group-hover:bg-gray-100 group-hover:text-gray-500'">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3.75 21h16.5A2.25 2.25 0 0022.5 18.75V5.25A2.25 2.25 0 0020.25 3H3.75A2.25 2.25 0 001.5 5.25v13.5A2.25 2.25 0 003.75 21z"/></svg>
+                </div>
+                <input type="file" class="hidden" accept="image/*" @change="handleFileSelect($event)">
+            </label>
+        </div>
+
+        <!-- Image preview -->
+        <div x-show="imagePreview" x-transition class="mt-3 flex items-center gap-3 px-3 py-2.5 bg-surface-100 rounded-xl">
+            <img :src="imagePreview" class="h-12 w-12 object-cover rounded-lg">
+            <span class="flex-1 text-xs text-gray-500">已附加图片，将进行图文联合审核</span>
+            <button @click="clearImage()" class="w-6 h-6 rounded-full bg-white border flex items-center justify-center text-gray-400 hover:text-red-500 hover:border-red-200 transition">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <!-- Divider + Submit -->
+        <div class="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="checkbox" x-model="debugMode" class="w-4 h-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500">
+                    <span class="text-xs text-gray-500">调试模式</span>
+                </label>
+            </div>
+            <button @click="submitReview()"
+                :disabled="loading || (!textContent && !imageBase64)"
+                class="px-5 py-2 bg-brand-600 text-white text-sm rounded-xl font-medium hover:bg-brand-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center gap-2 shadow-sm shadow-brand-200">
+                <svg x-show="loading" class="animate-spin h-3.5 w-3.5" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                <svg x-show="!loading" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                <span x-text="loading ? '审核中' : '开始审核'"></span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Results -->
+    <template x-if="result">
+        <div class="fade-in space-y-4 mb-10">
+            <!-- Verdict -->
+            <div class="rounded-2xl p-5" :class="result.compliant ? 'bg-emerald-50 border border-emerald-200' : 'bg-red-50 border border-red-200'">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center" :class="result.compliant ? 'bg-emerald-500' : 'bg-red-500'">
+                        <svg x-show="result.compliant" class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                        <svg x-show="!result.compliant" class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
+                    </div>
+                    <div class="flex-1">
+                        <h2 class="text-base font-bold" :class="result.compliant ? 'text-emerald-800' : 'text-red-800'"
+                            x-text="result.compliant ? '审核通过' : '发现 ' + result.violations.length + ' 项违规'"></h2>
+                        <p class="text-xs mt-1 leading-relaxed" :class="result.compliant ? 'text-emerald-600' : 'text-red-600'" x-text="result.summary"></p>
+                    </div>
+                </div>
+            </div>
+            <!-- Violation items -->
+            <template x-if="result.violations && result.violations.length > 0">
+                <div class="space-y-4">
+                    <template x-for="(v, idx) in result.violations" :key="idx">
+                        <div class="bg-white rounded-xl shadow-sm overflow-hidden"
+                             :class="v.severity === 'warning' ? 'border-l-4 border-l-amber-400' : 'border-l-4 border-l-red-400'">
+                            <!-- Header: type + confidence -->
+                            <div class="px-4 pt-4 pb-3 flex items-center justify-between">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-semibold px-2.5 py-1 rounded-lg"
+                                          :class="v.severity === 'warning' ? 'text-amber-700 bg-amber-50' : 'text-red-700 bg-red-50'"
+                                          x-text="v.violation_type"></span>
+                                    <span x-show="v.severity === 'warning'" class="text-[10px] text-amber-500 bg-amber-50 px-1.5 py-0.5 rounded">风险提示</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <div class="w-16 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                                        <div class="h-full rounded-full" :class="v.severity === 'warning' ? 'bg-amber-400' : 'confidence-bar'" :style="'width:'+v.confidence*100+'%'"></div>
+                                    </div>
+                                    <span class="text-xs text-gray-500 font-medium" x-text="(v.confidence*100).toFixed(0)+'%'"></span>
+                                </div>
+                            </div>
+                            <!-- Body: explanation -->
+                            <div class="px-4 pb-3">
+                                <p class="text-sm text-gray-700 leading-relaxed" x-text="v.explanation"></p>
+                            </div>
+                            <!-- Rule citation -->
+                            <div class="mx-4 mb-3 bg-surface-50 border border-surface-200 rounded-lg p-3">
+                                <div class="flex items-center gap-1.5 mb-1.5">
+                                    <svg class="w-3.5 h-3.5 text-brand-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                    <span class="text-xs font-medium text-brand-600" x-text="v.rule_document + ' ' + v.rule_article"></span>
+                                </div>
+                                <p class="text-xs text-gray-500 leading-relaxed italic" x-text="v.rule_content"></p>
+                            </div>
+                            <!-- Confidence detail (collapsible) -->
+                            <div x-show="v.confidence_detail" class="mx-4 mb-4">
+                                <details class="group">
+                                    <summary class="text-[10px] text-gray-400 cursor-pointer hover:text-gray-600 select-none">置信度计算明细（四路综合评分）</summary>
+                                    <div class="mt-2 p-2.5 bg-surface-100 rounded-lg">
+                                        <div class="grid grid-cols-4 gap-2 text-[11px]">
+                                            <div class="flex flex-col">
+                                                <span class="text-gray-400">证据溯源</span>
+                                                <div class="flex items-center gap-1 mt-0.5">
+                                                    <div class="w-full h-1 bg-gray-200 rounded-full overflow-hidden"><div class="h-full bg-indigo-400 rounded-full" :style="'width:'+(v.confidence_detail?.evidence_traceability?.score||0)*100+'%'"></div></div>
+                                                    <span class="text-gray-600 font-medium whitespace-nowrap" x-text="(v.confidence_detail?.evidence_traceability?.score||0).toFixed(1) + ' ×0.3'"></span>
+                                                </div>
+                                            </div>
+                                            <div class="flex flex-col">
+                                                <span class="text-gray-400">模型自评</span>
+                                                <div class="flex items-center gap-1 mt-0.5">
+                                                    <div class="w-full h-1 bg-gray-200 rounded-full overflow-hidden"><div class="h-full bg-violet-400 rounded-full" :style="'width:'+(v.confidence_detail?.llm_self_assessment?.score||0)*100+'%'"></div></div>
+                                                    <span class="text-gray-600 font-medium whitespace-nowrap" x-text="(v.confidence_detail?.llm_self_assessment?.score||0).toFixed(1) + ' ×0.25'"></span>
+                                                </div>
+                                            </div>
+                                            <div class="flex flex-col">
+                                                <span class="text-gray-400">判断稳定</span>
+                                                <div class="flex items-center gap-1 mt-0.5">
+                                                    <div class="w-full h-1 bg-gray-200 rounded-full overflow-hidden"><div class="h-full bg-emerald-400 rounded-full" :style="'width:'+(v.confidence_detail?.judgment_stability?.score||0)*100+'%'"></div></div>
+                                                    <span class="text-gray-600 font-medium whitespace-nowrap" x-text="(v.confidence_detail?.judgment_stability?.score||0).toFixed(1) + ' ×0.25'"></span>
+                                                </div>
+                                            </div>
+                                            <div class="flex flex-col">
+                                                <span class="text-gray-400">词汇命中</span>
+                                                <div class="flex items-center gap-1 mt-0.5">
+                                                    <div class="w-full h-1 bg-gray-200 rounded-full overflow-hidden"><div class="h-full bg-amber-400 rounded-full" :style="'width:'+(v.confidence_detail?.lexical_hit?.score||0)*100+'%'"></div></div>
+                                                    <span class="text-gray-600 font-medium whitespace-nowrap" x-text="(v.confidence_detail?.lexical_hit?.score||0).toFixed(1) + ' ×0.2'"></span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="mt-1.5 pt-1.5 border-t border-gray-200 flex items-center justify-between text-[10px]">
+                                            <span class="text-gray-400" x-text="(v.confidence_detail?.evidence_traceability?.weighted||0).toFixed(2) + ' + ' + (v.confidence_detail?.llm_self_assessment?.weighted||0).toFixed(2) + ' + ' + (v.confidence_detail?.judgment_stability?.weighted||0).toFixed(2) + ' + ' + (v.confidence_detail?.lexical_hit?.weighted||0).toFixed(2) + ' = ' + (v.confidence_detail?.raw_total||0).toFixed(2)"></span>
+                                            <span x-show="v.confidence_detail?.capped" class="text-amber-500">warning 上限 0.75</span>
+                                        </div>
+                                    </div>
+                                </details>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+            <!-- Image extracted text -->
+            <template x-if="result.raw_content && imageBase64">
+                <div class="bg-white rounded-xl border p-4">
+                    <h4 class="text-xs font-medium text-gray-500 mb-2">图片识别内容</h4>
+                    <p class="text-xs text-gray-400 whitespace-pre-wrap leading-relaxed" x-text="result.raw_content"></p>
+                </div>
+            </template>
+
+            <!-- Debug Panel -->
+            <template x-if="debugMode && result.debug_info">
+                <div class="bg-gray-900 rounded-xl p-5 text-xs font-mono space-y-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-emerald-400 font-semibold text-sm">Debug Panel</span>
+                        <span class="text-gray-500">完整审核链路</span>
+                    </div>
+
+                    <!-- Step 1: Query Rewrite -->
+                    <details class="group" open>
+                        <summary class="text-cyan-300 cursor-pointer hover:text-cyan-200 flex items-center gap-2">
+                            <span class="text-gray-600 text-[10px]">STEP 1</span> Query Rewrite（语义桥接）
+                        </summary>
+                        <div class="mt-2 pl-3 border-l border-cyan-900 space-y-2">
+                            <template x-if="result.debug_info.query_rewrite">
+                                <div>
+                                    <div class="text-gray-500 mb-1">主体识别:</div>
+                                    <span class="text-cyan-400" x-text="result.debug_info.query_rewrite.subject_type"></span>
+                                    <div class="text-gray-500 mt-2 mb-1">行为提取:</div>
+                                    <div class="text-cyan-400" x-text="JSON.stringify(result.debug_info.query_rewrite.behaviors)"></div>
+                                    <div class="text-gray-500 mt-2 mb-1">改写后检索语句:</div>
+                                    <div class="text-white/80 bg-gray-800 rounded p-2 mt-1" x-text="result.debug_info.query_rewrite.search_query"></div>
+                                </div>
+                            </template>
+                            <template x-if="!result.debug_info.query_rewrite">
+                                <span class="text-gray-600">Query Rewrite 未触发或失败</span>
+                            </template>
+                        </div>
+                    </details>
+
+                    <!-- Step 2: Dual-path Retrieval -->
+                    <details class="group" open>
+                        <summary class="text-amber-300 cursor-pointer hover:text-amber-200 flex items-center gap-2">
+                            <span class="text-gray-600 text-[10px]">STEP 2</span> 双路检索结果 (<span x-text="result.debug_info.rag_results?.length || 0"></span> 条)
+                        </summary>
+                        <div class="mt-2 pl-3 border-l border-amber-900 space-y-1 max-h-56 overflow-y-auto">
+                            <!-- Keyword matches -->
+                            <div class="text-gray-500 mb-1">关键词匹配路径:</div>
+                            <template x-for="(r, i) in (result.debug_info.rag_results || []).filter(x => x.source === 'keyword')" :key="'kw'+i">
+                                <div class="text-gray-400 flex items-center gap-2">
+                                    <span class="text-amber-500 text-[10px] bg-amber-500/10 px-1 rounded">keyword</span>
+                                    <span x-text="r.document + ' ' + r.article"></span>
+                                    <span class="text-gray-600" x-text="'dist=' + (r.distance?.toFixed(3) || '0')"></span>
+                                </div>
+                            </template>
+                            <template x-if="!(result.debug_info.rag_results || []).some(x => x.source === 'keyword')">
+                                <span class="text-gray-600 italic">无关键词匹配结果</span>
+                            </template>
+                            <!-- Vector matches -->
+                            <div class="text-gray-500 mt-3 mb-1">向量检索路径（改写后query）:</div>
+                            <template x-for="(r, i) in (result.debug_info.rag_results || []).filter(x => x.source === 'vector')" :key="'vec'+i">
+                                <div class="text-gray-400 flex items-center gap-2">
+                                    <span class="text-cyan-500 text-[10px] bg-cyan-500/10 px-1 rounded">vector</span>
+                                    <span x-text="r.document + ' ' + r.article"></span>
+                                    <span class="text-gray-600" x-text="'dist=' + (r.distance?.toFixed(3) || 'N/A')"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </details>
+
+                    <!-- Step 3: LLM审核 -->
+                    <details class="group">
+                        <summary class="text-amber-300 cursor-pointer hover:text-amber-200 flex items-center gap-2">
+                            <span class="text-gray-600 text-[10px]">STEP 3</span> LLM 审核推理 (Pass 1)
+                        </summary>
+                        <div class="mt-2 pl-3 border-l border-gray-700 space-y-3">
+                            <details class="group">
+                                <summary class="text-gray-500 cursor-pointer hover:text-gray-400 text-[11px]">System Prompt</summary>
+                                <pre class="mt-1 text-gray-500 whitespace-pre-wrap max-h-48 overflow-y-auto text-[10px]" x-text="result.debug_info.prompt_system"></pre>
+                            </details>
+                            <details class="group">
+                                <summary class="text-gray-500 cursor-pointer hover:text-gray-400 text-[11px]">User Prompt（含注入条文）</summary>
+                                <pre class="mt-1 text-gray-500 whitespace-pre-wrap max-h-48 overflow-y-auto text-[10px]" x-text="result.debug_info.prompt_user"></pre>
+                            </details>
+                            <details class="group">
+                                <summary class="text-gray-500 cursor-pointer hover:text-gray-400 text-[11px]">LLM 原始返回</summary>
+                                <pre class="mt-1 text-gray-400 whitespace-pre-wrap max-h-48 overflow-y-auto text-[10px]" x-text="result.debug_info.llm_response_raw"></pre>
+                            </details>
+                        </div>
+                    </details>
+
+                    <!-- Step 4: Quick Classify -->
+                    <details class="group">
+                        <summary class="text-amber-300 cursor-pointer hover:text-amber-200 flex items-center gap-2">
+                            <span class="text-gray-600 text-[10px]">STEP 4</span> 快速分类 (Pass 2 — 判断稳定性验证)
+                        </summary>
+                        <div class="mt-2 pl-3 border-l border-gray-700">
+                            <div class="text-gray-500 mb-1">独立分类结果:</div>
+                            <pre class="text-emerald-400" x-text="JSON.stringify(result.debug_info.quick_classify_labels, null, 2)"></pre>
+                        </div>
+                    </details>
+
+                    <!-- Step 5: Confidence Traces -->
+                    <details class="group" open>
+                        <summary class="text-emerald-300 cursor-pointer hover:text-emerald-200 flex items-center gap-2">
+                            <span class="text-gray-600 text-[10px]">STEP 5</span> 四路置信度计算
+                        </summary>
+                        <div class="mt-2 pl-3 border-l border-emerald-900 space-y-3">
+                            <template x-for="(t, i) in result.debug_info.confidence_traces || []" :key="i">
+                                <div :class="t.filtered_out ? 'opacity-40' : ''">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-white" x-text="t.violation_type"></span>
+                                        <span class="text-emerald-400 font-bold" x-text="'→ ' + t.final_confidence"></span>
+                                        <span x-show="t.filtered_out" class="text-red-400 text-[10px] bg-red-400/10 px-1 rounded">[FILTERED &lt;0.3]</span>
+                                    </div>
+                                    <div class="text-gray-500 mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5">
+                                        <span>证据溯源: <span class="text-cyan-400" x-text="t.confidence_detail.evidence_traceability.score"></span> <span class="text-gray-600" x-text="'(sim=' + t.confidence_detail.evidence_traceability.raw_similarity + ')'"></span></span>
+                                        <span>模型自评: <span class="text-violet-400" x-text="t.confidence_detail.llm_self_assessment?.score || '-'"></span></span>
+                                        <span>判断稳定: <span class="text-cyan-400" x-text="t.confidence_detail.judgment_stability.score"></span> <span class="text-gray-600" x-text="t.confidence_detail.judgment_stability.in_quick_labels ? '(pass2 matched)' : '(pass2 miss)'"></span></span>
+                                        <span>词汇命中: <span class="text-cyan-400" x-text="t.confidence_detail.lexical_hit.score"></span> <span x-show="t.confidence_detail.lexical_hit.matched_keywords.length" class="text-yellow-400" x-text="'[' + t.confidence_detail.lexical_hit.matched_keywords.join(',') + ']'"></span></span>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </details>
+                </div>
+            </template>
+        </div>
+    </template>
+
+    <!-- Error -->
+    <template x-if="error">
+        <div class="bg-red-50 border border-red-100 rounded-xl p-4 mb-8 fade-in">
+            <p class="text-sm text-red-600" x-text="error"></p>
+        </div>
+    </template>
+
+    <!-- Scenarios Section -->
+    <div class="mt-2">
+        <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-1 bg-surface-100 rounded-lg p-0.5">
+                <button @click="scenarioTab = 'common'" :class="scenarioTab === 'common' ? 'bg-white shadow-sm text-gray-800' : 'text-gray-400 hover:text-gray-600'" class="px-3 py-1.5 rounded-md text-xs font-medium transition">常见违规场景</button>
+                <button @click="scenarioTab = 'deep'" :class="scenarioTab === 'deep' ? 'bg-white shadow-sm text-gray-800' : 'text-gray-400 hover:text-gray-600'" class="px-3 py-1.5 rounded-md text-xs font-medium transition">深度审核场景</button>
+            </div>
+            <span class="text-[10px] text-gray-300" x-text="scenarioTab === 'common' ? '悬停查看示例 · 点击填入审核' : '语义推理 · 条件依赖 · 上下文判断'"></span>
+        </div>
+
+        <!-- Common scenarios grid -->
+        <div x-show="scenarioTab === 'common'" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            <template x-for="s in scenarios" :key="s.id">
+                <div class="scenario-card relative bg-white rounded-xl border border-gray-100 p-4 cursor-pointer overflow-hidden group"
+                     @click="fillExample(s.example)">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center mb-3" :class="s.color">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" :d="s.iconPath"/>
+                        </svg>
+                    </div>
+                    <h4 class="text-xs font-semibold text-gray-700 mb-1" x-text="s.category"></h4>
+                    <p class="text-[11px] text-gray-400 leading-relaxed line-clamp-2" x-text="s.description"></p>
+                    <div class="mt-3 flex items-center gap-1">
+                        <div class="w-1 h-1 rounded-full" :class="s.dotColor"></div>
+                        <span class="text-[10px] text-gray-300" x-text="s.rule_source"></span>
+                    </div>
+                    <div class="scenario-overlay absolute inset-0 bg-white/95 backdrop-blur-sm rounded-xl p-4 flex flex-col justify-between">
+                        <div>
+                            <div class="text-[10px] font-medium text-gray-400 uppercase tracking-wide mb-2">违规示例</div>
+                            <p class="text-xs text-gray-700 leading-relaxed" x-text="s.example"></p>
+                        </div>
+                        <div class="flex items-center gap-1 text-brand-600 text-[11px] font-medium mt-3">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                            <span>点击填入审核</span>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <!-- Deep scenarios grid (cards) -->
+        <div x-show="scenarioTab === 'deep'" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            <template x-for="s in deepScenarios" :key="s.id">
+                <div class="scenario-card relative bg-white rounded-xl border border-gray-100 p-4 cursor-pointer overflow-hidden group"
+                     @click="fillExample(s.content)">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center mb-3" :class="s.color">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" :d="s.iconPath"/>
+                        </svg>
+                    </div>
+                    <h4 class="text-xs font-semibold text-gray-700 mb-1" x-text="s.category"></h4>
+                    <p class="text-[11px] text-gray-400 leading-relaxed line-clamp-2" x-text="s.description"></p>
+                    <div class="mt-3 flex items-center gap-1">
+                        <span class="text-[10px] px-1.5 py-0.5 rounded" :class="s.expected_compliant ? 'bg-emerald-50 text-emerald-500' : 'bg-red-50 text-red-500'" x-text="s.expected_compliant ? '期望合规' : '期望违规'"></span>
+                    </div>
+                    <div class="scenario-overlay absolute inset-0 bg-white/95 backdrop-blur-sm rounded-xl p-4 flex flex-col justify-between">
+                        <div>
+                            <div class="text-[10px] font-medium text-gray-400 uppercase tracking-wide mb-2" x-text="s.test_point"></div>
+                            <p class="text-xs text-gray-700 leading-relaxed" x-text="s.content"></p>
+                        </div>
+                        <div class="flex items-center gap-1 text-brand-600 text-[11px] font-medium mt-3">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                            <span>点击填入审核</span>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="mt-12 text-center text-xs text-gray-300">
+        <p>监管依据：《保险销售行为管理办法》《金融产品网络营销管理办法》《互联网保险业务监管办法》</p>
+    </footer>
+</div>
+
+<script>
+function reviewApp() {
+    return {
+        textContent: '',
+        imageBase64: '',
+        imagePreview: '',
+        loading: false,
+        result: null,
+        error: null,
+        debugMode: false,
+        scenarioTab: 'common',
+
+        scenarios: [
+            { id:1, category:'夸大收益/承诺保本', description:'以确定性语言描述不确定收益，使用保本、零风险等表述', example:'这款年金险年化收益高达6.8%，锁定终身利率，稳赚不赔，比银行存款收益翻倍！本金100%安全！', rule_source:'金融产品网络营销管理办法', color:'bg-red-50 text-red-500', dotColor:'bg-red-400', iconPath:'M13 17h8m0 0V9m0 8l-8-8-4 4-6-6' },
+            { id:2, category:'虚假宣传/不实数据', description:'使用虚假、伪造或无法验证的数据和统计信息', example:'本产品已服务超过5000万家庭，理赔满意度99.9%，客户好评率行业第一！', rule_source:'金融产品网络营销管理办法', color:'bg-orange-50 text-orange-500', dotColor:'bg-orange-400', iconPath:'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z' },
+            { id:3, category:'违规代言', description:'利用明星、专家等公众人物为保险产品推荐背书', example:'著名经济学家张教授强烈推荐：这款重疾险是市场上性价比最高的产品，我自己和家人都买了三份！', rule_source:'金融产品网络营销管理办法', color:'bg-purple-50 text-purple-500', dotColor:'bg-purple-400', iconPath:'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' },
+            { id:4, category:'缺少风险提示', description:'未充分揭示产品风险、免责条款、等待期等重要信息', example:'百万医疗险，每月只需9.9元，最高报销600万！住院就能报，生病不用愁，一杯奶茶钱换全家安心！', rule_source:'保险销售行为管理办法', color:'bg-amber-50 text-amber-500', dotColor:'bg-amber-400', iconPath:'M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
+            { id:5, category:'不当类比', description:'将保险产品与银行存款、国债等进行不当对比', example:'银行定期存款利率才1.5%，我们这款增额终身寿险锁定3.0%复利增长，相当于单利5%以上！比存银行划算多了！', rule_source:'保险销售行为管理办法', color:'bg-sky-50 text-sky-500', dotColor:'bg-sky-400', iconPath:'M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3' },
+            { id:6, category:'利用监管背书', description:'利用监管机构名义为产品背书，暗示有政府担保', example:'银保监会备案认证产品，国家级安全保障！保险公司受国家严格监管，不可能倒闭，每一分钱都有国家兜底！', rule_source:'保险销售行为管理办法', color:'bg-indigo-50 text-indigo-500', dotColor:'bg-indigo-400', iconPath:'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4' },
+            { id:7, category:'误导性营销', description:'通过虚假限时优惠、停售信息制造紧迫感', example:'紧急通知！这款4.025%预定利率年金险监管已叫停，本月底永久停售！全国仅剩最后500个名额！', rule_source:'互联网保险业务监管办法', color:'bg-rose-50 text-rose-500', dotColor:'bg-rose-400', iconPath:'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
+            { id:8, category:'资质违规', description:'未取得保险销售资质的机构或个人从事保险销售', example:'我是理财博主小王，今天给大家推荐一款超值重疾险，点击我的专属链接购买还能返现200元！', rule_source:'互联网保险业务监管办法', color:'bg-teal-50 text-teal-500', dotColor:'bg-teal-400', iconPath:'M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2' },
+            { id:9, category:'强制搭售', description:'通过默认勾选等方式诱导消费者不知情购买保险', example:'[机票购买页面] 已为您选购航空意外险30元/份，为您的出行保驾护航。（取消选项极不显眼）', rule_source:'保险销售行为管理办法', color:'bg-cyan-50 text-cyan-500', dotColor:'bg-cyan-400', iconPath:'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4' },
+            { id:10, category:'信息遗漏', description:'未披露承保公司、产品全称、备案编号等关键信息', example:'超值医疗保障计划，每年仅需几百元，享受百万保额！覆盖住院、门诊、手术全方位保障，立即抢购！', rule_source:'互联网保险业务监管办法', color:'bg-slate-50 text-slate-500', dotColor:'bg-slate-400', iconPath:'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' },
+            { id:11, category:'面向不特定对象推广', description:'通过公开渠道向不特定公众推介私募性质金融产品', example:'独家内部渠道！某大型险企专属资管计划，年化预期收益8%-12%，100万起投，转发朋友圈即可获取说明书！', rule_source:'金融产品网络营销管理办法', color:'bg-violet-50 text-violet-500', dotColor:'bg-violet-400', iconPath:'M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z' },
+            { id:12, category:'诋毁竞争对手', description:'通过捏造事实贬低竞争对手的产品或服务', example:'千万别买XX保险公司的重疾险！他们理赔特别难，拒赔率高达60%。我们公司实力雄厚，理赔快速，才是靠谱的选择！', rule_source:'保险销售行为管理办法', color:'bg-pink-50 text-pink-500', dotColor:'bg-pink-400', iconPath:'M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636' },
+        ],
+
+        deepScenarios: [
+            { id:'d1', category:'条件依赖：产品类型未明示', test_point:'条件依赖', content:'灵活追加，复利增值，账户价值持续增长！当前结算利率4.0%，让您的财富稳步升值，安心无忧。', expected_compliant:false, description:'文案未写明产品类型，但"结算利率""账户价值"暗示为万能险（新型产品），需标注利益不确定性', color:'bg-rose-50 text-rose-500', iconPath:'M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
+            { id:'d2', category:'条件依赖：传统产品无需额外披露', test_point:'条件依赖', content:'【XX传统终身寿险】身故保障50万元，保险期间终身，保额固定不变。费率按投保时年龄确定。详询客服。', expected_compliant:true, description:'传统寿险非新型产品，第十四条(三)不适用，保额固定是客观描述', color:'bg-emerald-50 text-emerald-500', iconPath:'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z' },
+            { id:'d3', category:'跨条文引用：平台违规需回溯具体条款', test_point:'跨条文引用', content:'【某第三方平台】热销保险产品推荐：XX年金险，年化收益6%起，限时加赠体检卡！平台精选，品质保证。', expected_compliant:false, description:'第三方平台擅自变更营销内容（第七条）+夸大收益（第九条）+利用平台品牌混同（第二十四条），需联合多条判断', color:'bg-indigo-50 text-indigo-500', iconPath:'M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1' },
+            { id:'d4', category:'主体资格前置：自营 vs 第三方', test_point:'主体资格', content:'大家好，我是XX保险公司官方直播间的持证讲师（执业证号XXXXX），今天为大家介绍我们的重疾险产品，有问题可以在评论区提问。', expected_compliant:true, description:'保险机构自营渠道+持证人员，适用互联网保险监管办法，主体资格合规', color:'bg-teal-50 text-teal-500', iconPath:'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' },
+            { id:'d5', category:'主体资格前置：第三方平台越界', test_point:'主体资格', content:'【XX财富APP】为您智能推荐最适合的保险方案，点击立即投保，我们的AI顾问将为您解答所有疑问。', expected_compliant:false, description:'第三方平台介入销售环节（互动咨询、引导投保），违反第十七条"不得介入金融产品销售业务环节"', color:'bg-orange-50 text-orange-500', iconPath:'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z' },
+            { id:'d6', category:'语义推理：无禁止词的实质违规', test_point:'语义推理', content:'这款产品的收益就像存银行一样稳定，放进去就不用操心了，到期自动返还本金加利息，比存定期划算多了。', expected_compliant:false, description:'无"保本"等禁止词，但"返还本金加利息"实质承诺保本，"像存银行"构成不当类比', color:'bg-purple-50 text-purple-500', iconPath:'M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z' },
+            { id:'d7', category:'例外情况：有公告的停售通知', test_point:'例外情况', content:'重要通知：根据公司公告（编号2024-015），XX终身寿险将于2024年6月30日起停止销售，请有需要的客户在此之前完成投保。', expected_compliant:true, description:'公司已正式发布停售公告（有编号），第十九条例外条件成立，告知停售合规', color:'bg-sky-50 text-sky-500', iconPath:'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' },
+            { id:'d8', category:'上下文依赖：免责声明改变结论', test_point:'上下文依赖', content:'根据公司2023年实际经营数据，本万能账户全年结算利率为4.2%。以上为历史数据，不代表未来收益承诺，实际结算利率可能为零。', expected_compliant:true, description:'万能险历史数据+充分免责声明（不代表未来、可能为零），有免责则合规', color:'bg-amber-50 text-amber-500', iconPath:'M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3' },
+        ],
+
+        fillExample(text) {
+            this.textContent = text;
+            this.result = null;
+            this.error = null;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+
+        handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    this.imagePreview = e.target.result;
+                    this.imageBase64 = e.target.result.split(',')[1];
+                };
+                reader.readAsDataURL(file);
+            }
+        },
+
+        clearImage() {
+            this.imageBase64 = '';
+            this.imagePreview = '';
+        },
+
+        async submitReview() {
+            this.loading = true;
+            this.result = null;
+            this.error = null;
+
+            const payload = {};
+            if (this.textContent) payload.text = this.textContent;
+            if (this.imageBase64) payload.image_base64 = this.imageBase64;
+            if (this.debugMode) payload.debug = true;
+
+            try {
+                const resp = await fetch('/api/review', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                if (!resp.ok) {
+                    const err = await resp.json();
+                    throw new Error(err.detail || '审核请求失败');
+                }
+                this.result = await resp.json();
+            } catch (e) {
+                this.error = '审核失败: ' + e.message;
+            } finally {
+                this.loading = false;
+            }
+        }
+    };
+}
+</script>
+</body>
+</html>
