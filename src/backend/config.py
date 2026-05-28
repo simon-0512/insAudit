@@ -2,7 +2,7 @@
 import os
 
 # Bailian API (OpenAI compatible)
-API_KEY = os.getenv("DASHSCOPE_API_KEY", "sk-9bc02c3e17144b76b7be4c9cf4798aaf")
+API_KEY = os.getenv("DASHSCOPE_API_KEY")
 BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
 TEXT_MODEL = "qwen-max"
 VISION_MODEL = "qwen-vl-max"
