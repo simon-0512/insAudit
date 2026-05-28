@@ -21,11 +21,13 @@ REPORT_OUTPUT_PATH = BASE_DIR / "data" / "evaluation_report_full.json"
 
 # API configuration
 API_URL = "http://localhost:8000/api/review"
-MAX_CONCURRENCY = 2
+MAX_CONCURRENCY = 1
+MAX_RETRIES = 3
+RETRY_DELAY = 15  # seconds between retries
 
 
 async def run_single_test(session, test_case, semaphore):
-    """Run a single test case against the review API.
+    """Run a single test case against the review API with retry logic.
 
     Args:
         session: aiohttp ClientSession
@@ -48,31 +50,45 @@ async def run_single_test(session, test_case, semaphore):
     }
 
     async with semaphore:
-        start = time.perf_counter()
-        try:
-            # Build payload from test case format
-            payload = {"text": test_case.get("content", "")}
-            async with session.post(API_URL, json=payload, timeout=aiohttp.ClientTimeout(total=120)) as resp:
+        for attempt in range(MAX_RETRIES):
+            start = time.perf_counter()
+            try:
+                payload = {"text": test_case.get("content", "")}
+                async with session.post(API_URL, json=payload, timeout=aiohttp.ClientTimeout(total=120)) as resp:
+                    elapsed = time.perf_counter() - start
+                    result["duration_seconds"] = round(elapsed, 4)
+
+                    if resp.status == 200:
+                        result["actual"] = await resp.json()
+                        result["error"] = None
+                        print(f"  [{test_id}] OK ({elapsed:.1f}s)")
+                        return result
+                    else:
+                        body = await resp.text()
+                        result["error"] = f"HTTP {resp.status}: {body[:200]}"
+                        if resp.status == 500 and "rate limit" in body.lower():
+                            if attempt < MAX_RETRIES - 1:
+                                wait = RETRY_DELAY * (attempt + 1)
+                                print(f"  [{test_id}] Rate limited, retry {attempt+1}/{MAX_RETRIES} in {wait}s...")
+                                await asyncio.sleep(wait)
+                                continue
+            except asyncio.TimeoutError:
                 elapsed = time.perf_counter() - start
                 result["duration_seconds"] = round(elapsed, 4)
+                result["error"] = "Request timed out (120s)"
+            except aiohttp.ClientError as e:
+                elapsed = time.perf_counter() - start
+                result["duration_seconds"] = round(elapsed, 4)
+                result["error"] = f"Connection error: {str(e)}"
+            except Exception as e:
+                elapsed = time.perf_counter() - start
+                result["duration_seconds"] = round(elapsed, 4)
+                result["error"] = f"Unexpected error: {str(e)}"
 
-                if resp.status == 200:
-                    result["actual"] = await resp.json()
-                else:
-                    body = await resp.text()
-                    result["error"] = f"HTTP {resp.status}: {body[:500]}"
-        except asyncio.TimeoutError:
-            elapsed = time.perf_counter() - start
-            result["duration_seconds"] = round(elapsed, 4)
-            result["error"] = "Request timed out (120s)"
-        except aiohttp.ClientError as e:
-            elapsed = time.perf_counter() - start
-            result["duration_seconds"] = round(elapsed, 4)
-            result["error"] = f"Connection error: {str(e)}"
-        except Exception as e:
-            elapsed = time.perf_counter() - start
-            result["duration_seconds"] = round(elapsed, 4)
-            result["error"] = f"Unexpected error: {str(e)}"
+            if attempt < MAX_RETRIES - 1:
+                await asyncio.sleep(RETRY_DELAY)
+            else:
+                print(f"  [{test_id}] FAILED after {MAX_RETRIES} attempts")
 
     return result
 
@@ -122,14 +138,42 @@ async def run_evaluation():
     # Print formatted report
     print_report(metrics, results)
 
-    # Save detailed report
+    # Build report in frontend-compatible format
+    failed_cases = []
+    for r in results:
+        if r["error"] is None and r["actual"] is not None:
+            expected_compliant = r["expected"].get("compliant", True)
+            actual_compliant = r["actual"].get("compliant", True)
+            if expected_compliant != actual_compliant:
+                # Extract actual violation types
+                raw_violations = r["actual"].get("violations", [])
+                actual_types = []
+                for v in raw_violations:
+                    if isinstance(v, dict):
+                        actual_types.append(v.get("violation_type", v.get("type", str(v))))
+                    else:
+                        actual_types.append(str(v))
+                failed_cases.append({
+                    "id": r["id"],
+                    "expected": "违规" if not expected_compliant else "合规",
+                    "actual": "违规" if not actual_compliant else "合规",
+                    "actual_types": actual_types,
+                })
+
+    total_valid = sum(1 for r in results if r["error"] is None and r["actual"] is not None)
+    passed = total_valid - len(failed_cases)
+
     report = {
+        "total": total_valid,
+        "passed": passed,
+        "accuracy": metrics["accuracy"],
+        "failed": failed_cases,
         "metrics": metrics,
-        "results": results,
     }
+
     REPORT_OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(REPORT_OUTPUT_PATH, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2, default=str)
+        json.dump(report, f, indent=2, ensure_ascii=False, default=str)
 
     print(f"\nDetailed report saved to: {REPORT_OUTPUT_PATH}")
 

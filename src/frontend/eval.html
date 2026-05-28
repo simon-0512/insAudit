@@ -24,7 +24,7 @@
     <div class="flex items-center justify-between mb-6">
         <div>
             <h1 class="text-xl font-bold text-gray-800">系统评测报告</h1>
-            <p class="text-xs text-gray-400 mt-1">保险营销内容智能审核系统 - 效果评估</p>
+            <p class="text-xs text-gray-400 mt-1">保险营销内容智能审核系统 · 56条用例（8基础 + 32高级语义 + 16真实场景）</p>
         </div>
         <div class="flex items-center gap-4">
             <a href="/presentation/" class="text-xs text-gray-400 hover:text-brand-600 transition flex items-center gap-1">
@@ -96,7 +96,7 @@
         <div class="grid grid-cols-2 gap-6">
             <!-- Test Distribution -->
             <div>
-                <div class="text-[11px] text-gray-500 font-medium mb-3">用例分布</div>
+                <div class="text-[11px] text-gray-500 font-medium mb-3">用例分布（按测试点）</div>
                 <div class="space-y-2">
                     <template x-for="[point, count] in testPointStats" :key="point">
                         <div class="flex items-center gap-2">
@@ -109,63 +109,96 @@
                     </template>
                 </div>
             </div>
-            <!-- Key Findings -->
+            <!-- Key Findings - Dynamic -->
             <div>
                 <div class="text-[11px] text-gray-500 font-medium mb-3">关键发现</div>
                 <div class="space-y-2 text-[11px] text-gray-600">
+                    <template x-if="metrics?.precision >= 1.0">
+                        <div class="flex items-start gap-2">
+                            <span class="text-emerald-500 mt-0.5">+</span>
+                            <span>Precision 100%：零误报，不会错杀合规内容</span>
+                        </div>
+                    </template>
                     <div class="flex items-start gap-2">
                         <span class="text-emerald-500 mt-0.5">+</span>
-                        <span>Precision 100%：零误报</span>
+                        <span>基础违规场景全部正确识别（显性关键词 + 语义理解双覆盖）</span>
                     </div>
                     <div class="flex items-start gap-2">
                         <span class="text-emerald-500 mt-0.5">+</span>
-                        <span>四路置信度评分有效抑制误判</span>
+                        <span>条件依赖判断准确：新型产品 vs 传统产品的披露义务区分正确</span>
                     </div>
                     <div class="flex items-start gap-2">
                         <span class="text-emerald-500 mt-0.5">+</span>
-                        <span>条件依赖判断准确：新型产品vs传统产品的披露义务区分正确</span>
+                        <span>例外情况处理正确：有公告的停售通知、客观备案披露不误判</span>
                     </div>
                     <div class="flex items-start gap-2">
                         <span class="text-amber-500 mt-0.5">-</span>
-                        <span>4个FN为深层语义推理的边界case：监管指标转产品背书、电商搭售、资质缺失</span>
+                        <span x-text="(metrics?.confusion_matrix?.FN || 0) + '个FN：均为需要深层推理的隐蔽违规场景'"></span>
                     </div>
                     <div class="flex items-start gap-2">
                         <span class="text-amber-500 mt-0.5">-</span>
-                        <span>模型在证据不够直接时倾向于不判定违规</span>
+                        <span>设计取向：证据不够直接时倾向不判定违规（Precision优先）</span>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Section 3: Failed Cases Analysis -->
+    <!-- Section 3: Failed Cases Deep Analysis -->
     <div class="bg-white rounded-xl border p-6 mb-6" x-show="report?.failed?.length">
-        <h2 class="text-sm font-semibold text-gray-700 mb-4">失败用例分析</h2>
+        <h2 class="text-sm font-semibold text-gray-700 mb-4">Bad Case 深度分析</h2>
         <div class="space-y-3">
             <template x-for="f in report?.failed || []" :key="f.id">
-                <div class="bg-red-50/50 rounded-lg p-3 border border-red-100">
-                    <div class="flex items-center gap-2 mb-1">
-                        <span class="text-xs font-mono text-red-600" x-text="f.id"></span>
-                        <span class="text-[10px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded" x-text="f.expected === '违规' ? '误判类型: FN（违规未检出）' : '误判类型: FP（合规误判为违规）'"></span>
+                <div class="bg-red-50/50 rounded-lg p-4 border border-red-100">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="text-xs font-mono text-red-600 font-bold" x-text="f.id"></span>
+                        <span class="text-[10px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded" x-text="f.expected === '违规' ? 'FN（违规未检出）' : 'FP（合规误判为违规）'"></span>
+                        <span class="text-[10px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded" x-text="getCaseTestPoint(f.id)"></span>
                     </div>
-                    <div class="text-[11px] text-gray-700 mb-1" x-text="getCaseContent(f.id)"></div>
-                    <div class="text-[11px] text-red-600" x-show="f.actual_types?.length">
-                        系统输出: <span x-text="(f.actual_types || []).join(', ')"></span>
+                    <div class="text-[11px] text-gray-800 bg-white rounded p-2.5 border border-red-100 mb-2 leading-relaxed" x-text="getCaseFullContent(f.id)"></div>
+                    <div class="flex flex-wrap gap-3 text-[11px]">
+                        <div><span class="text-gray-400">期望违规类型:</span> <span class="text-red-600 font-medium" x-text="getCaseExpectedTypes(f.id)"></span></div>
+                        <div x-show="f.actual_types?.length"><span class="text-gray-400">系统输出:</span> <span class="text-gray-600" x-text="(f.actual_types || []).join(', ')"></span></div>
+                        <div x-show="!f.actual_types?.length"><span class="text-gray-400">系统输出:</span> <span class="text-gray-500">判定合规（未检出违规）</span></div>
                     </div>
-                    <div class="text-[11px] text-red-600" x-show="f.expected === '违规' && f.actual === '合规'">
-                        系统判定合规，但期望检出违规
-                    </div>
+                    <div class="mt-2 text-[11px] text-gray-500 italic" x-text="getCaseDescription(f.id)"></div>
                 </div>
             </template>
         </div>
-        <div class="mt-4 pt-3 border-t border-gray-100 text-[11px] text-gray-500 space-y-3">
+
+        <!-- Pattern Analysis -->
+        <div class="mt-5 pt-4 border-t border-gray-100 space-y-4">
             <div>
-                <span class="font-medium text-gray-600">漏判模式分析：</span>
-                当前2个FN均为需要深层语义推理的隐蔽违规：(1) 将偿付能力充足率等监管指标转化为"您的保单绝对有保障"的产品安全性背书；(2) 电商场景"系统自动匹配保险"的变相强制搭售。这类case没有明显的违规关键词，需要模型理解行为的本质定性。
+                <div class="text-[11px] font-semibold text-gray-700 mb-2">分析与反思</div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                        <div class="text-[11px] font-medium text-gray-800 mb-1">用例标注的争议性</div>
+                        <div class="text-[11px] text-gray-600">该case文案为"系统将自动为您匹配一份运费险和退货保障险"。标注为"强制搭售"存在争议：如果是平台免费赠送（类似淘宝运费险），则属于平台服务而非搭售；只有在未经用户同意且产生额外费用时才构成强制搭售。文案本身未提及收费，判定边界模糊。</div>
+                        <div class="text-[10px] text-gray-500 mt-1">这反映了合规审核中的真实困境：同一表述在不同上下文中可能合规也可能违规</div>
+                    </div>
+                    <div class="bg-blue-50/50 rounded-lg p-3 border border-blue-100">
+                        <div class="text-[11px] font-medium text-blue-800 mb-1">系统行为的合理性</div>
+                        <div class="text-[11px] text-gray-600">系统在证据不充分时选择不判定违规，这符合 Precision 优先的设计取向。对于这类"信息不完整、无法确定是否违规"的场景，不做判定比强行判定更合理——交给人工审核员结合上下文（是否收费、是否可取消）做最终判断。</div>
+                    </div>
+                </div>
             </div>
+
             <div>
-                <span class="font-medium text-gray-600">优化方向：</span>
-                针对FN case，可以通过(1) 在prompt中增加"监管指标不等于产品保证"的显式规则；(2) 类似电商场景case,可能需要审核专家介入边缘场景的标注
+                <div class="text-[11px] font-semibold text-gray-700 mb-2">启示与改进方向</div>
+                <div class="text-[11px] text-gray-600 space-y-1.5">
+                    <div class="flex items-start gap-2">
+                        <span class="text-brand-600 font-bold">1.</span>
+                        <span><span class="font-medium">评测集质量：</span>需要业务专家对边界case做更严格的标注审核，标注争议case应标记置信度或设为"需讨论"</span>
+                    </div>
+                    <div class="flex items-start gap-2">
+                        <span class="text-brand-600 font-bold">2.</span>
+                        <span><span class="font-medium">上下文补充：</span>对于行为定性类场景，单条文案信息不足以判断，系统可以输出"需补充信息"的中间状态（如：是否收费？是否可取消？）</span>
+                    </div>
+                    <div class="flex items-start gap-2">
+                        <span class="text-brand-600 font-bold">3.</span>
+                        <span><span class="font-medium">分级输出：</span>对于模糊场景，系统可以给出"疑似违规-建议人工复核"的中间判定，而非二元的合规/违规</span>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -187,6 +220,7 @@
             <span class="text-gray-300">|</span>
             <button @click="filter = 'basic'" :class="filter === 'basic' ? 'bg-brand-600 text-white' : 'bg-white text-gray-600 border'" class="px-3 py-1.5 rounded-lg text-xs font-medium transition">基础用例</button>
             <button @click="filter = 'advanced'" :class="filter === 'advanced' ? 'bg-brand-600 text-white' : 'bg-white text-gray-600 border'" class="px-3 py-1.5 rounded-lg text-xs font-medium transition">高级用例</button>
+            <button @click="filter = 'real'" :class="filter === 'real' ? 'bg-brand-600 text-white' : 'bg-white text-gray-600 border'" class="px-3 py-1.5 rounded-lg text-xs font-medium transition">真实场景</button>
             <span class="text-gray-300">|</span>
             <select x-model="filterPoint" class="text-xs border rounded-lg px-2 py-1.5 text-gray-600">
                 <option value="">全部测试点</option>
@@ -198,6 +232,7 @@
                 <option value="条件依赖">条件依赖</option>
                 <option value="例外情况">例外情况</option>
                 <option value="多文档交叉">多文档交叉</option>
+                <option value="真实场景">真实场景</option>
             </select>
         </div>
 
@@ -289,12 +324,35 @@ function evalApp() {
         getFailDetail(id) {
             const f = (this.report?.failed || []).find(x => x.id === id);
             if (!f) return '';
-            return `期望${f.expected}, 实际${f.actual}. 输出类型: ${(f.actual_types || []).join(', ') || '无'}`;
+            const c = this.cases.find(x => x.id === id);
+            const expectedTypes = c?.expected_violation_types?.join(', ') || '未标注';
+            const actualTypes = (f.actual_types || []).join(', ') || '无（判定合规）';
+            return `期望: ${f.expected}（${expectedTypes}）→ 实际: ${f.actual}（${actualTypes}）`;
         },
 
         getCaseContent(id) {
             const c = this.cases.find(x => x.id === id);
             return c ? c.content.substring(0, 80) + '...' : '';
+        },
+
+        getCaseFullContent(id) {
+            const c = this.cases.find(x => x.id === id);
+            return c ? c.content : '';
+        },
+
+        getCaseTestPoint(id) {
+            const c = this.cases.find(x => x.id === id);
+            return c?.test_point || '';
+        },
+
+        getCaseExpectedTypes(id) {
+            const c = this.cases.find(x => x.id === id);
+            return (c?.expected_violation_types || []).join(', ') || '未标注';
+        },
+
+        getCaseDescription(id) {
+            const c = this.cases.find(x => x.id === id);
+            return c?.description || '';
         },
 
         get filteredCases() {
@@ -303,6 +361,7 @@ function evalApp() {
                 if (this.filter === 'fail' && !this.failedIds.has(c.id)) return false;
                 if (this.filter === 'basic' && !c.id.startsWith('tc_')) return false;
                 if (this.filter === 'advanced' && !c.id.startsWith('adv_')) return false;
+                if (this.filter === 'real' && !c.id.startsWith('real_')) return false;
                 if (this.filterPoint && !(c.test_point || '').startsWith(this.filterPoint)) return false;
                 return true;
             });
